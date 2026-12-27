@@ -1,6 +1,283 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+// --- Verified DIJA catalog mapping (zero secrets: opaque Printlet/EasyOrders IDs only) ---
+const DIJA_HOODIE_ID = "662f39d7-b28f-4190-8686-4b128e20bca4";
+const DIJA_FRONT_AREA = {"id":"par_351f67f7a3a18917e3f770ab","revision":3};
+const DIJA_FRONT_TECH = {"id":"cb6a4a11-23b7-469d-a641-9ba2fa83b6c0","revision":1};
+const DIJA_BACK_AREA = {"id":"par_754d2725b0cd17ffe1e90bd6","revision":4};
+const DIJA_BACK_TECH = {"id":"6b2f6cf8-385a-4d01-8f57-02aaab363f2f","revision":1};
+const DIJA_FRONT_PLACEMENT = 'center';
+const DIJA_BACK_PLACEMENT = 'center';
+const DIJA_VARIANTS_BY_COLOR = {
+  "Black": {
+    "XL": {
+      "id": "8d9f1769-4c22-4007-885c-09a0ecf8810c",
+      "revision": 1
+    },
+    "2XL": {
+      "id": "d1f976ed-918e-47c4-81dd-ff1dc83b6d76",
+      "revision": 1
+    },
+    "S": {
+      "id": "718a3b89-9a9a-41b3-9656-aa9a281403d8",
+      "revision": 1
+    },
+    "L": {
+      "id": "a90d2493-118a-4f32-beb1-8b9c104e5785",
+      "revision": 1
+    },
+    "M": {
+      "id": "5bf87e4a-c0b8-41c1-a3dc-c38f589287e8",
+      "revision": 1
+    }
+  },
+  "White": {
+    "M": {
+      "id": "c25f821b-3844-4379-a245-1329ea950652",
+      "revision": 1
+    },
+    "L": {
+      "id": "9c8823d9-e3d0-4f33-b217-e3f5a55aac2c",
+      "revision": 1
+    },
+    "S": {
+      "id": "dae909e3-145b-452e-b0a8-b28fa57c28bb",
+      "revision": 1
+    },
+    "2XL": {
+      "id": "13ecca48-6d82-402d-8a4f-1ed87d089da1",
+      "revision": 1
+    },
+    "XL": {
+      "id": "0cdaadcb-9c5e-4bf2-ba07-0812cf00b90a",
+      "revision": 1
+    }
+  },
+  "Brown": {
+    "XL": {
+      "id": "78ce33b6-bb1f-44f9-8a99-d1854bcbabad",
+      "revision": 2
+    },
+    "2XL": {
+      "id": "92a6c457-e741-4a2c-a765-b1242eeab380",
+      "revision": 2
+    },
+    "L": {
+      "id": "58dd8377-3812-4ddf-bc21-c34bef59a30d",
+      "revision": 2
+    },
+    "M": {
+      "id": "2a13f21e-74b1-4151-91d5-d24c18bca821",
+      "revision": 2
+    },
+    "S": {
+      "id": "572e7843-2b86-4263-8eb9-154e1bb6972f",
+      "revision": 2
+    }
+  }
+};
+const DIJA_PRODUCT_SPECS = [
+  {
+    "name": "DIJA Bloom & Shine — Noir",
+    "eoId": "e52fcb65-e79e-4faa-8f9f-2e5d9389c11e",
+    "slug": "13HOODIE",
+    "color": "Black",
+    "frontArtId": "art_c3cb3e0f7ba643dd8dd44826655625a3",
+    "frontArtRev": 1,
+    "backArtId": "art_c9b945c054dd4b168fb58b438e1c76f9",
+    "backArtRev": 1
+  },
+  {
+    "name": "DIJA Broken Sunflower — Espresso",
+    "eoId": "ba9f8b4d-fd77-4b66-bff9-ddf4ffd88680",
+    "slug": "3-HOODIE",
+    "color": "Brown",
+    "frontArtId": "art_c3cb3e0f7ba643dd8dd44826655625a3",
+    "frontArtRev": 1,
+    "backArtId": "art_875d6d80b1e846ed879af928e2651500",
+    "backArtRev": 1
+  },
+  {
+    "name": "DIJA Crimson Wings — Pure White",
+    "eoId": "9d8c6b9a-96cd-42f1-8878-e0b9e0a2351d",
+    "slug": "HOODIE9",
+    "color": "White",
+    "frontArtId": "art_b131d15d729042a68cc152471774af80",
+    "frontArtRev": 1,
+    "backArtId": "art_5f8a5f0d623045b6b697cdf880a7a695",
+    "backArtRev": 1
+  },
+  {
+    "name": "DIJA Faith Over Fear — Pure White",
+    "eoId": "48c74bb1-0ace-4548-8bf5-f62d100d7a52",
+    "slug": "HOODIE",
+    "color": "White",
+    "frontArtId": "art_b131d15d729042a68cc152471774af80",
+    "frontArtRev": 1,
+    "backArtId": "art_09a83ded066846918a46ac026b95f733",
+    "backArtRev": 1
+  },
+  {
+    "name": "DIJA Faith Through No — Noir",
+    "eoId": "573e01b8-e1ea-4a80-8cb5-056675495715",
+    "slug": "16HOODIE",
+    "color": "Black",
+    "frontArtId": "art_c3cb3e0f7ba643dd8dd44826655625a3",
+    "frontArtRev": 1,
+    "backArtId": "art_f53855264e8b4209afaba7e89c7b89ea",
+    "backArtRev": 1
+  },
+  {
+    "name": "DIJA Floral Bunny — Pure White",
+    "eoId": "3630a20f-82bb-4800-800a-3b3563d602ae",
+    "slug": "8HOODIE",
+    "color": "White",
+    "frontArtId": "art_b131d15d729042a68cc152471774af80",
+    "frontArtRev": 1,
+    "backArtId": "art_60427f7bcab741d58389d88fd69642c3",
+    "backArtRev": 1
+  },
+  {
+    "name": "DIJA Grace Floral — Noir",
+    "eoId": "b9e6ace1-15f7-4324-bfeb-fabc1ef7d5ce",
+    "slug": "2-HOODIE",
+    "color": "Black",
+    "frontArtId": "art_c3cb3e0f7ba643dd8dd44826655625a3",
+    "frontArtRev": 1,
+    "backArtId": "art_07915de7bfe94866af1d978b2de760b5",
+    "backArtRev": 1
+  },
+  {
+    "name": "DIJA Looney Squad — Pure White",
+    "eoId": "bc2008f8-4181-409b-bbf9-da49f3a468b6",
+    "slug": "11HOODIE",
+    "color": "White",
+    "frontArtId": "art_b131d15d729042a68cc152471774af80",
+    "frontArtRev": 1,
+    "backArtId": "art_adb09b65db14442b80c0a8074a9268db",
+    "backArtRev": 1
+  },
+  {
+    "name": "DIJA Money Split — Espresso",
+    "eoId": "464096f9-eb6c-4fbd-920e-7614ecf55522",
+    "slug": "4HOODIE",
+    "color": "Brown",
+    "frontArtId": "art_c3cb3e0f7ba643dd8dd44826655625a3",
+    "frontArtRev": 1,
+    "backArtId": "art_c9e17ed6471547dc9b79e75e3cbc8442",
+    "backArtRev": 1
+  },
+  {
+    "name": "DIJA Palestine Edition — Espresso",
+    "eoId": "d496df5f-d409-47bf-9837-a3c84705a17a",
+    "slug": "5HOODIE",
+    "color": "Brown",
+    "frontArtId": "art_c3cb3e0f7ba643dd8dd44826655625a3",
+    "frontArtRev": 1,
+    "backArtId": "art_fb81a31ce8cd4b39a9a1af3cfb48ee37",
+    "backArtRev": 1
+  },
+  {
+    "name": "DIJA Palestine Stamp — Noir",
+    "eoId": "c5e0d681-7a5b-403e-8a21-0da9420a8991",
+    "slug": "12HOODIE",
+    "color": "Black",
+    "frontArtId": "art_c3cb3e0f7ba643dd8dd44826655625a3",
+    "frontArtRev": 1,
+    "backArtId": "art_90cada4febf24787b2e172a9ca774d68",
+    "backArtRev": 1
+  },
+  {
+    "name": "DIJA Peacefully — Noir",
+    "eoId": "ab225b00-77db-4902-8a47-7344e78f0d3e",
+    "slug": "14HOODIE",
+    "color": "Black",
+    "frontArtId": "art_c3cb3e0f7ba643dd8dd44826655625a3",
+    "frontArtRev": 1,
+    "backArtId": "art_12bf040043a94fc29cfd719fc406b29f",
+    "backArtRev": 1
+  },
+  {
+    "name": "DIJA Positive Bloom — Espresso",
+    "eoId": "737f7d64-76ca-4133-b8d9-18148830b2bd",
+    "slug": "7HOODIE",
+    "color": "Brown",
+    "frontArtId": "art_c3cb3e0f7ba643dd8dd44826655625a3",
+    "frontArtRev": 1,
+    "backArtId": "art_44e5b7bd1e994c969dc1d26e1e52dcdc",
+    "backArtRev": 1
+  },
+  {
+    "name": "DIJA Renaissance — Espresso",
+    "eoId": "e84549bf-4491-48ee-b1ac-205eaaf00ffa",
+    "slug": "6HOODIE",
+    "color": "Brown",
+    "frontArtId": "art_c3cb3e0f7ba643dd8dd44826655625a3",
+    "frontArtRev": 1,
+    "backArtId": "art_6f972f1ee01a4af782cbbeb65fd1ddae",
+    "backArtRev": 1
+  },
+  {
+    "name": "DIJA Salvation — Noir",
+    "eoId": "c7feca12-3316-486b-a0c7-2c375f730f1c",
+    "slug": "17HOODIE",
+    "color": "Black",
+    "frontArtId": "art_c3cb3e0f7ba643dd8dd44826655625a3",
+    "frontArtRev": 1,
+    "backArtId": "art_ec57c22ebb9b4b8eb0fa169e46f99035",
+    "backArtRev": 1
+  },
+  {
+    "name": "DIJA The Eyes — Noir",
+    "eoId": "38f79195-dd4f-4267-bfbb-a7e42f0fb63f",
+    "slug": "15HOODIE",
+    "color": "Black",
+    "frontArtId": "art_c3cb3e0f7ba643dd8dd44826655625a3",
+    "frontArtRev": 1,
+    "backArtId": "art_782833cb62bc43cc8ba1909c215c0936",
+    "backArtRev": 1
+  },
+  {
+    "name": "DIJA Unseen — Pure White",
+    "eoId": "1581c97e-940d-452a-8d47-157361938298",
+    "slug": "10HOODIE",
+    "color": "White",
+    "frontArtId": "art_b131d15d729042a68cc152471774af80",
+    "frontArtRev": 1,
+    "backArtId": "art_925d676108fc4bfbb1dd89925c5b7f7b",
+    "backArtRev": 1
+  }
+];
+
+function buildEmbeddedProductMap() {
+  const map = {};
+  for (const p of DIJA_PRODUCT_SPECS) {
+    const entry = {
+      product_id: DIJA_HOODIE_ID,
+      variants_by_size: DIJA_VARIANTS_BY_COLOR[p.color],
+      default_size: 'L',
+      print_areas: [
+        {
+          print_area: DIJA_FRONT_AREA,
+          technique: DIJA_FRONT_TECH,
+          placement_preset: DIJA_FRONT_PLACEMENT,
+          artwork: { id: p.frontArtId, revision: p.frontArtRev },
+        },
+        {
+          print_area: DIJA_BACK_AREA,
+          technique: DIJA_BACK_TECH,
+          placement_preset: DIJA_BACK_PLACEMENT,
+          artwork: { id: p.backArtId, revision: p.backArtRev },
+        },
+      ],
+    };
+    map[`product:${p.eoId}`] = entry;
+    if (p.slug) map[`slug:${p.slug}`] = entry;
+  }
+  return map;
+}
+const DEFAULT_EMBEDDED_PRODUCT_MAP = buildEmbeddedProductMap();
 
 // --- lib/config.js ---
 const DEFAULT_PRINTLET_API_BASE_URL = 'https://printleteg.com/api/integrations/v1';
@@ -73,7 +350,7 @@ function loadProductMap(config = getConfig()) {
     return parsed;
   }
 
-  return null;
+  return typeof DEFAULT_EMBEDDED_PRODUCT_MAP !== 'undefined' ? DEFAULT_EMBEDDED_PRODUCT_MAP : null;
 }
 
 function safeStatusSummary(config = getConfig()) {
@@ -84,7 +361,7 @@ function safeStatusSummary(config = getConfig()) {
     const map = loadProductMap(config);
     if (map) {
       productMapLoaded = true;
-      productMapEntries = Object.keys(map).filter((k) => !k.startsWith('_')).length;
+      const allKeys = Object.keys(map).filter((k) => !k.startsWith('_')); const prodKeys = allKeys.filter((k) => k.startsWith('product:')); productMapEntries = prodKeys.length || allKeys.length;
     }
   } catch (err) {
     productMapError = err instanceof Error ? err.message : 'invalid_product_map';
@@ -309,6 +586,28 @@ function createPrintletClient({ apiBaseUrl, apiKey, timeoutMs = 12000, fetchImpl
         query: { country_id: countryId, city_id: cityId },
       }),
 
+    /** operationId: createArtworkUploadIntent */
+    createArtworkUploadIntent: (body, idempotencyKey) =>
+      request('POST', '/artwork-upload-intents', { body, idempotencyKey }),
+
+    /** operationId: completeArtworkUploadIntent */
+    completeArtworkUploadIntent: (uploadIntentId, idempotencyKey) =>
+      request('POST', `/artwork-upload-intents/${encodeURIComponent(uploadIntentId)}/complete`, {
+        idempotencyKey,
+      }),
+
+    /** operationId: getArtwork */
+    getArtwork: (artworkId) =>
+      request('GET', `/artworks/${encodeURIComponent(artworkId)}`),
+
+    /** operationId: createPreview */
+    createPreview: (body, idempotencyKey) =>
+      request('POST', '/previews', { body, idempotencyKey }),
+
+    /** operationId: getPreview */
+    getPreview: (previewId) =>
+      request('GET', `/previews/${encodeURIComponent(previewId)}`),
+
     /** operationId: createQuote */
     createQuote: (body, idempotencyKey) =>
       request('POST', '/quotes', { body, idempotencyKey }),
@@ -462,6 +761,32 @@ function formatMoneyString(value) {
   return num.toFixed(2);
 }
 
+function extractItemSize(item) {
+  const candidates = [];
+  if (item?.size) candidates.push(item.size);
+  if (item?.variant?.name) candidates.push(item.variant.name);
+  if (Array.isArray(item?.variant?.variation_props)) {
+    for (const prop of item.variant.variation_props) {
+      if (prop?.value) candidates.push(prop.value);
+      if (prop?.variation_prop) candidates.push(prop.variation_prop);
+    }
+  }
+  if (Array.isArray(item?.variation_props)) {
+    for (const prop of item.variation_props) {
+      if (prop?.value) candidates.push(prop.value);
+    }
+  }
+  if (item?.variant?.taq) candidates.push(item.variant.taq);
+
+  for (const raw of candidates) {
+    const norm = String(raw).trim().toUpperCase().replace(/\s+/g, '');
+    if (norm === 'XXL' || norm === '2XL') return '2XL';
+    if (norm === 'XXXL' || norm === '3XL') return '3XL';
+    if (['XS', 'S', 'M', 'L', 'XL'].includes(norm)) return norm;
+  }
+  return null;
+}
+
 function resolveItemMapping(item, productMap) {
   if (!productMap) return null;
   const variantSku = item?.variant?.sku || item?.sku || null;
@@ -485,7 +810,20 @@ function resolveItemMapping(item, productMap) {
 
   for (const key of keys) {
     if (Object.prototype.hasOwnProperty.call(productMap, key)) {
-      return { key, entry: productMap[key] };
+      const entry = productMap[key];
+      if (entry?.variants_by_size && typeof entry.variants_by_size === 'object') {
+        const size = extractItemSize(item) || entry.default_size || null;
+        const sizeVariant = size ? entry.variants_by_size[size] : null;
+        if (!sizeVariant) {
+          throw new Error(`Size "${size || 'unknown'}" not found in variants_by_size for ${key}.`);
+        }
+        return {
+          key,
+          size,
+          entry: { ...entry, variant: sizeVariant },
+        };
+      }
+      return { key, entry };
     }
   }
   return null;
