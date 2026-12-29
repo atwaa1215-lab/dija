@@ -315,8 +315,8 @@ function getConfig(env = process.env) {
     printletApiKey,
     printletEnvironment: getPrintletEnvironment(printletApiKey),
     printletWebhookSecret,
-    printletCountryId: (env.PRINTLET_COUNTRY_ID || '').trim() || null,
-    printletShippingMethodId: (env.PRINTLET_SHIPPING_METHOD_ID || '').trim() || null,
+    printletCountryId: (env.PRINTLET_COUNTRY_ID || '').trim() || 'c0b36df6-0000-4000-8000-000000000001',
+    printletShippingMethodId: (env.PRINTLET_SHIPPING_METHOD_ID || '').trim() || 'ab767941-9c1b-49f2-bcff-5ca666b13019',
     printletAllowOpenPackage: String(env.PRINTLET_ALLOW_OPEN_PACKAGE || 'false').toLowerCase() === 'true',
     printletCurrency: (env.PRINTLET_CURRENCY || 'EGP').trim().toUpperCase(),
     printletCountryCode: (env.PRINTLET_COUNTRY_CODE || 'EG').trim().toUpperCase(),
@@ -326,7 +326,7 @@ function getConfig(env = process.env) {
     productMapJson: env.PRODUCT_MAP_JSON || null,
     productMapPath: env.PRODUCT_MAP_PATH || path.join(process.cwd(), 'config', 'product-map.json'),
     forwardEnabled: String(env.PRINTLET_FORWARD_ENABLED || 'true').toLowerCase() !== 'false',
-    fetchTimeoutMs: Number(env.REQUEST_TIMEOUT_MS || 12000),
+    fetchTimeoutMs: Number(env.REQUEST_TIMEOUT_MS || 35000),
     dryRun: String(env.DRY_RUN || 'false').toLowerCase() === 'true',
     statusSyncEnabled: String(env.EASYORDERS_STATUS_SYNC_ENABLED || 'false').toLowerCase() === 'true',
   };
@@ -1053,8 +1053,13 @@ async function forwardEasyOrdersOrderToPrintlet(
     countryCode = egypt.code || countryCode;
   }
 
-  // 2) Discover shipping method & match governorate -> city_id (operationId: listCatalogShippingMethods)
-  const shippingRes = await client.listCatalogShippingMethods(countryId);
+  // 2) Discover shipping method & match governorate -> city_id (cached per warm instance)
+  if (!globalThis.__printletShippingCache) globalThis.__printletShippingCache = new Map();
+  let shippingRes = globalThis.__printletShippingCache.get(countryId);
+  if (!shippingRes) {
+    shippingRes = await client.listCatalogShippingMethods(countryId);
+    if (shippingRes?.data?.length) globalThis.__printletShippingCache.set(countryId, shippingRes);
+  }
   const methods = shippingRes?.data || [];
   const shippingMethod =
     (config.printletShippingMethodId &&
@@ -1259,6 +1264,8 @@ function renderStatusHtml(summary) {
 </body>
 </html>`;
 }
+
+export const config = { maxDuration: 60 };
 
 export default async function handler(req, res) {
   const config = getConfig();
