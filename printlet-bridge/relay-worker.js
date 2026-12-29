@@ -1,3 +1,4 @@
+// Cloudflare Worker relay: Easy Orders -> Vercel (dija-dija9.vercel.app)
 const TARGET_BASE = 'https://dija-dija9.vercel.app';
 
 export default {
