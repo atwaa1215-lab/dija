@@ -616,6 +616,13 @@ function createPrintletClient({ apiBaseUrl, apiKey, timeoutMs = 12000, fetchImpl
     createOrder: (body, idempotencyKey) =>
       request('POST', '/orders', { body, idempotencyKey }),
 
+    /** operationId: setCodVerification */
+    setCodVerification: (orderId, body, idempotencyKey) =>
+      request('POST', `/orders/${encodeURIComponent(orderId)}/cod-verification`, {
+        body,
+        idempotencyKey,
+      }),
+
     /** operationId: getOrder */
     getOrder: (orderId) =>
       request('GET', `/orders/${encodeURIComponent(orderId)}`),
@@ -1194,7 +1201,21 @@ async function forwardEasyOrdersOrderToPrintlet(
     },
   };
 
-  const printletOrder = await client.createOrder(orderBody, orderIdempotencyKey);
+  let printletOrder = await client.createOrder(orderBody, orderIdempotencyKey);
+
+  // Auto-verify COD orders so Printlet skips On Hold and triggers Wallet auto-fulfillment immediately.
+  if (printletOrder?.id && printletOrder?.status === 'pending_verification') {
+    try {
+      const verifyKey = buildIdempotencyKey('codverify', incomingOrderId);
+      printletOrder = await client.setCodVerification(
+        printletOrder.id,
+        { status: 'verified', reference: `easyorders-${order.short_id || incomingOrderId}` },
+        verifyKey,
+      );
+    } catch (verifyErr) {
+      console.warn('[printlet-bridge] auto cod-verification warning:', redactSecrets(verifyErr?.message || ''));
+    }
+  }
 
   return {
     ok: true,
